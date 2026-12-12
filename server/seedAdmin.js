@@ -18,7 +18,7 @@ async function seedAdmin() {
         }
 
         const password = await bcrypt.hash(
-            "Admin@12345",
+            "AdminSecure@2026",
             12
         );
 
