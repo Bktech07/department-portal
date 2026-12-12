@@ -54,7 +54,7 @@ export default function Navbar() {
 
           <Link
             to="/admin/login"
-            className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg"
+            className="bg-gray-200 hover:bg-gray-100 px-4 py-2 rounded-lg"
           >
             Admin Login
           </Link>

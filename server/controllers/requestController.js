@@ -1,7 +1,10 @@
 const db = require("../config/db");
 const crypto = require("crypto");
 
+const { sendRequestConfirmation } = require("../services/emailService");
 // Submit student request
+
+// Submit student request and send tracking reference by email
 exports.createRequest = async (req, res) => {
     try {
         const {
@@ -12,6 +15,7 @@ exports.createRequest = async (req, res) => {
             description
         } = req.body;
 
+        // Validate required fields
         if (
             !category_id ||
             !student_name?.trim() ||
@@ -24,8 +28,11 @@ exports.createRequest = async (req, res) => {
             });
         }
 
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // Validate email and category
         if (
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
             !/^\d+$/.test(String(category_id))
         ) {
             return res.status(400).json({
@@ -33,6 +40,7 @@ exports.createRequest = async (req, res) => {
             });
         }
 
+        // Verify category exists
         const [categories] = await db.execute(
             "SELECT id FROM request_categories WHERE id = ?",
             [category_id]
@@ -44,9 +52,11 @@ exports.createRequest = async (req, res) => {
             });
         }
 
+        // Generate unique tracking reference
         const reference = "REQ-" +
             crypto.randomBytes(5).toString("hex").toUpperCase();
 
+        // Save request to MySQL first
         await db.execute(
             `INSERT INTO service_requests
             (reference_code, category_id, student_name,
@@ -57,22 +67,54 @@ exports.createRequest = async (req, res) => {
                 category_id,
                 student_name.trim(),
                 registration_number.trim(),
-                email.trim(),
+                normalizedEmail,
                 description.trim()
             ]
         );
 
-        res.status(201).json({
-            message: "Request submitted successfully",
-            reference
+        // Send email after successful database insertion
+        let emailSent = false;
+
+        try {
+            await sendRequestConfirmation({
+                studentName: student_name.trim(),
+                studentEmail: normalizedEmail,
+                reference
+            });
+
+            emailSent = true;
+
+            console.log(
+                `Confirmation email sent to ${normalizedEmail}`
+            );
+
+        } catch (emailError) {
+            // Do not treat a saved request as a failed submission
+            console.error(
+                "Request email delivery failed:",
+                emailError.message
+            );
+        }
+
+        // Return successful submission response
+        return res.status(201).json({
+            message: emailSent
+                ? "Request submitted successfully. Tracking reference sent to your email."
+                : "Request submitted successfully, but email delivery failed. Please save your tracking reference.",
+
+            reference,
+            emailSent
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Request submission error:", error);
+
+        return res.status(500).json({
             message: "Request submission failed"
         });
     }
 };
+
 
 // Track request
 exports.trackRequest = async (req, res) => {
