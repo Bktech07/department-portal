@@ -55,17 +55,18 @@ app.use((err, req, res, next) => {
     });
 });
 
+const PORT = process.env.PORT || 5000;
+
 async function start() {
     try {
         await db.query("SELECT 1");
 
-        app.listen(process.env.PORT || 5000, () => {
+        app.listen(PORT, "0.0.0.0", () => {
             console.log("MySQL connected");
-            console.log("API running on port 5000");
+            console.log(`API running on port ${PORT}`);
         });
-
     } catch (error) {
-        console.error("Database connection failed:", error.message);
+        console.error("Database connection failed:", error.code, error.message);
         process.exit(1);
     }
 }
