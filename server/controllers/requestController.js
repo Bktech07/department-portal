@@ -1,10 +1,12 @@
+
 const db = require("../config/db");
 const crypto = require("crypto");
 
-const { sendRequestConfirmation } = require("../services/emailService");
-// Submit student request
+const {
+    sendRequestConfirmation
+} = require("../services/emailService");
 
-// Submit student request and send tracking reference by email
+// Submit student request
 exports.createRequest = async (req, res) => {
     try {
         const {
@@ -53,7 +55,8 @@ exports.createRequest = async (req, res) => {
         }
 
         // Generate unique tracking reference
-        const reference = "REQ-" +
+        const reference =
+            "REQ-" +
             crypto.randomBytes(5).toString("hex").toUpperCase();
 
         // Save request to MySQL first
@@ -72,36 +75,37 @@ exports.createRequest = async (req, res) => {
             ]
         );
 
-        // Send email after successful database insertion
+        // Email delivery must never invalidate a saved request
         let emailSent = false;
 
         try {
-            await sendRequestConfirmation({
+            const emailResult = await sendRequestConfirmation({
                 studentName: student_name.trim(),
                 studentEmail: normalizedEmail,
                 reference
             });
 
-            emailSent = true;
+            emailSent = Boolean(emailResult);
 
-            console.log(
-                `Confirmation email sent to ${normalizedEmail}`
-            );
+            if (emailSent) {
+                console.log(
+                    `Confirmation email accepted for ${normalizedEmail}`
+                );
+            }
 
         } catch (emailError) {
-            // Do not treat a saved request as a failed submission
             console.error(
                 "Request email delivery failed:",
                 emailError.message
             );
         }
 
-        // Return successful submission response
+        // Return successful submission
         return res.status(201).json({
+            success: true,
             message: emailSent
                 ? "Request submitted successfully. Tracking reference sent to your email."
-                : "Request submitted successfully, but email delivery failed. Please save your tracking reference.",
-
+                : "Request submitted successfully. Please save your tracking reference because email delivery was unsuccessful.",
             reference,
             emailSent
         });
@@ -110,6 +114,7 @@ exports.createRequest = async (req, res) => {
         console.error("Request submission error:", error);
 
         return res.status(500).json({
+            success: false,
             message: "Request submission failed"
         });
     }
@@ -122,7 +127,7 @@ exports.trackRequest = async (req, res) => {
         const { reference } = req.params;
         const { email } = req.query;
 
-        if (!email) {
+        if (!email?.trim()) {
             return res.status(400).json({
                 message: "Email is required"
             });
@@ -135,7 +140,7 @@ exports.trackRequest = async (req, res) => {
             FROM service_requests r
             JOIN request_categories c ON r.category_id = c.id
             WHERE r.reference_code = ? AND r.email = ?`,
-            [reference, email]
+            [reference.trim(), email.trim().toLowerCase()]
         );
 
         if (!rows.length) {
@@ -144,14 +149,17 @@ exports.trackRequest = async (req, res) => {
             });
         }
 
-        res.json(rows[0]);
+        return res.json(rows[0]);
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Tracking error:", error);
+
+        return res.status(500).json({
             message: "Tracking failed"
         });
     }
 };
+
 
 // Admin: view all requests
 exports.getRequests = async (req, res) => {
@@ -163,14 +171,17 @@ exports.getRequests = async (req, res) => {
             ORDER BY r.created_at DESC
         `);
 
-        res.json(rows);
+        return res.json(rows);
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Get requests error:", error);
+
+        return res.status(500).json({
             message: "Could not retrieve requests"
         });
     }
 };
+
 
 // Admin: update request status
 exports.updateRequest = async (req, res) => {
@@ -200,14 +211,19 @@ exports.updateRequest = async (req, res) => {
             });
         }
 
-        res.json({ message: "Request status updated" });
+        return res.json({
+            message: "Request status updated"
+        });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Update request error:", error);
+
+        return res.status(500).json({
             message: "Status update failed"
         });
     }
 };
+
 
 // Admin: delete request
 exports.deleteRequest = async (req, res) => {
@@ -223,14 +239,19 @@ exports.deleteRequest = async (req, res) => {
             });
         }
 
-        res.json({ message: "Request deleted" });
+        return res.json({
+            message: "Request deleted"
+        });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Delete request error:", error);
+
+        return res.status(500).json({
             message: "Delete failed"
         });
     }
 };
+
 
 // Public: get categories
 exports.getCategories = async (req, res) => {
@@ -239,10 +260,12 @@ exports.getCategories = async (req, res) => {
             "SELECT * FROM request_categories ORDER BY category_name"
         );
 
-        res.json(rows);
+        return res.json(rows);
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Get categories error:", error);
+
+        return res.status(500).json({
             message: "Could not retrieve categories"
         });
     }

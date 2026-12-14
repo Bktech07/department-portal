@@ -1,16 +1,7 @@
 
-const nodemailer = require("nodemailer");
+const { Resend } = require("resend");
 
-const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: Number(process.env.SMTP_PORT || 465),
-    secure: process.env.SMTP_SECURE !== "false",
-
-    auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
-    }
-});
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 // Escape user-provided content before inserting it into HTML.
 const escapeHtml = (value = "") =>
@@ -27,12 +18,16 @@ exports.sendRequestConfirmation = async ({
     studentEmail,
     reference
 }) => {
+    if (!process.env.RESEND_API_KEY) {
+        throw new Error("RESEND_API_KEY is not configured");
+    }
+
     const safeName = escapeHtml(studentName);
     const safeReference = escapeHtml(reference);
 
-    return transporter.sendMail({
-        from: process.env.EMAIL_FROM || process.env.SMTP_USER,
-        to: studentEmail,
+    const { data, error } = await resend.emails.send({
+        from: process.env.EMAIL_FROM || "Department Portal <onboarding@resend.dev>",
+        to: [studentEmail],
         subject: "Your Department Portal Request Confirmation",
 
         text: `
@@ -92,4 +87,12 @@ Department Administration
         </div>
         `
     });
+
+    if (error) {
+        throw new Error(error.message || "Email delivery failed");
+    }
+
+    console.log("Confirmation email accepted by Resend:", data.id);
+
+    return data;
 };
