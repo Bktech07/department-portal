@@ -1,10 +1,12 @@
+
 const db = require("../config/db");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 exports.login = async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const email = req.body.email?.trim().toLowerCase();
+        const { password } = req.body;
 
         if (!email || !password) {
             return res.status(400).json({
@@ -12,8 +14,12 @@ exports.login = async (req, res) => {
             });
         }
 
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET is not configured");
+        }
+
         const [admins] = await db.execute(
-            "SELECT * FROM admins WHERE email = ?",
+            "SELECT id, name, email, password FROM admins WHERE email = ? LIMIT 1",
             [email]
         );
 
@@ -39,13 +45,14 @@ exports.login = async (req, res) => {
         const token = jwt.sign(
             {
                 id: admin.id,
-                email: admin.email
+                email: admin.email,
+                role: "ADMIN"
             },
             process.env.JWT_SECRET,
             { expiresIn: "4h" }
         );
 
-        res.json({
+        return res.json({
             message: "Login successful",
             token,
             admin: {
@@ -56,8 +63,9 @@ exports.login = async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
-        res.status(500).json({
+        console.error("Admin login error:", error);
+
+        return res.status(500).json({
             message: "Login failed"
         });
     }
