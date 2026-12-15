@@ -1,4 +1,5 @@
 
+import { Link } from "react-router-dom";
 import { GraduationCap } from "lucide-react";
 
 export default function Footer() {
@@ -16,10 +17,19 @@ export default function Footer() {
           Student Information & Helpdesk System
         </p>
 
-        <p className="text-xs text-slate-400 mt-4">
-          © {new Date().getFullYear()} Department Portal.
-          All rights reserved.
-        </p>
+        <div className="mt-4 flex flex-col items-center gap-2">
+          <p className="text-xs text-slate-400">
+            © {new Date().getFullYear()} Department Portal.
+            All rights reserved.
+          </p>
+
+          <Link
+            to="/admin/login"
+            className="text-xs text-slate-400 hover:text-blue-200 transition underline-offset-4 hover:underline"
+          >
+            Staff / Administrator Login
+          </Link>
+        </div>
       </div>
     </footer>
   );

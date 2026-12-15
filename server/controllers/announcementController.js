@@ -1,23 +1,35 @@
+
 const db = require("../config/db");
 
-// Get announcements
+// Get all announcements (public)
 exports.getAnnouncements = async (req, res) => {
     try {
         const [rows] = await db.execute(`
-            SELECT announcements.*, admins.name AS author
-            FROM announcements
-            JOIN admins ON announcements.admin_id = admins.id
-            ORDER BY announcements.created_at DESC
+            SELECT
+                a.id,
+                a.title,
+                a.content,
+                a.created_at,
+                COALESCE(u.name, old_admin.name, 'Department Administration') AS author
+            FROM announcements a
+            LEFT JOIN users u
+                ON a.created_by_user_id = u.id
+            LEFT JOIN admins old_admin
+                ON a.admin_id = old_admin.id
+            ORDER BY a.created_at DESC
         `);
 
-        res.json(rows);
+        return res.json(rows);
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Get announcements error:", error);
+
+        return res.status(500).json({
             message: "Could not retrieve announcements"
         });
     }
 };
+
 
 // Create announcement
 exports.createAnnouncement = async (req, res) => {
@@ -32,27 +44,35 @@ exports.createAnnouncement = async (req, res) => {
 
         const [result] = await db.execute(
             `INSERT INTO announcements
-            (admin_id, title, content)
-            VALUES (?, ?, ?)`,
-            [req.admin.id, title.trim(), content.trim()]
+             (admin_id, created_by_user_id, title, content)
+             VALUES (NULL, ?, ?, ?)`,
+            [
+                req.user.id,
+                title.trim(),
+                content.trim()
+            ]
         );
 
-        res.status(201).json({
+        return res.status(201).json({
             message: "Announcement published",
             id: result.insertId
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Create announcement error:", error);
+
+        return res.status(500).json({
             message: "Failed to publish announcement"
         });
     }
 };
 
+
 // Update announcement
 exports.updateAnnouncement = async (req, res) => {
     try {
         const { title, content } = req.body;
+        const id = Number(req.params.id);
 
         if (!title?.trim() || !content?.trim()) {
             return res.status(400).json({
@@ -60,11 +80,17 @@ exports.updateAnnouncement = async (req, res) => {
             });
         }
 
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({
+                message: "Invalid announcement ID"
+            });
+        }
+
         const [result] = await db.execute(
             `UPDATE announcements
              SET title = ?, content = ?
              WHERE id = ?`,
-            [title.trim(), content.trim(), req.params.id]
+            [title.trim(), content.trim(), id]
         );
 
         if (!result.affectedRows) {
@@ -73,21 +99,34 @@ exports.updateAnnouncement = async (req, res) => {
             });
         }
 
-        res.json({ message: "Announcement updated" });
+        return res.json({
+            message: "Announcement updated"
+        });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Update announcement error:", error);
+
+        return res.status(500).json({
             message: "Update failed"
         });
     }
 };
 
+
 // Delete announcement
 exports.deleteAnnouncement = async (req, res) => {
     try {
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({
+                message: "Invalid announcement ID"
+            });
+        }
+
         const [result] = await db.execute(
             "DELETE FROM announcements WHERE id = ?",
-            [req.params.id]
+            [id]
         );
 
         if (!result.affectedRows) {
@@ -96,10 +135,14 @@ exports.deleteAnnouncement = async (req, res) => {
             });
         }
 
-        res.json({ message: "Announcement deleted" });
+        return res.json({
+            message: "Announcement deleted"
+        });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Delete announcement error:", error);
+
+        return res.status(500).json({
             message: "Delete failed"
         });
     }

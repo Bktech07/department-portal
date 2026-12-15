@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { LockKeyhole, GraduationCap } from "lucide-react";
+import PasswordInput from "../components/PasswordInput";
 import api from "../services/api";
 
 export default function AdminLogin() {
@@ -24,16 +25,33 @@ export default function AdminLogin() {
     try {
       const response = await api.post("/auth/login", form);
 
-      sessionStorage.setItem(
-        "adminToken",
-        response.data.token
-      );
+      const { token, user } = response.data;
 
-      navigate("/admin/dashboard");
+      if (!token || !user) {
+        throw new Error("Invalid login response from server");
+      }
+
+      // Only administrators can use this login page.
+      if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+        setError("You are not authorized to access the administrator portal.");
+        return;
+      }
+
+      // Clear any previous session.
+      sessionStorage.removeItem("adminToken");
+      sessionStorage.removeItem("authUser");
+
+      // Save the new authenticated session.
+      sessionStorage.setItem("adminToken", token);
+      sessionStorage.setItem("authUser", JSON.stringify(user));
+
+      navigate("/admin/dashboard", { replace: true });
 
     } catch (err) {
       setError(
-        err.response?.data?.message || "Login failed"
+        err.response?.data?.message ||
+        err.message ||
+        "Login failed"
       );
     } finally {
       setLoading(false);
@@ -59,49 +77,52 @@ export default function AdminLogin() {
         </p>
 
         {error && (
-          <p className="bg-red-50 text-red-700 p-3 rounded-lg mb-4 text-sm">
+          <div
+            role="alert"
+            className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg mb-4 text-sm"
+          >
             {error}
-          </p>
+          </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block mb-2 font-medium">
+            <label
+              htmlFor="admin-email"
+              className="block mb-2 text-sm font-medium text-slate-700"
+            >
               Email Address
             </label>
 
             <input
+              id="admin-email"
               type="email"
               required
+              autoComplete="email"
               value={form.email}
-              onChange={e => setForm({
-                ...form,
-                email: e.target.value
-              })}
-              className="w-full border p-3 rounded-lg"
+              onChange={e =>
+                setForm({ ...form, email: e.target.value })
+              }
+              className="w-full border border-slate-300 p-3 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               placeholder="admin@example.com"
             />
           </div>
 
-          <div>
-            <label className="block mb-2 font-medium">
-              Password
-            </label>
-
-            <input
-              type="password"
-              required
-              value={form.password}
-              onChange={e => setForm({
-                ...form,
-                password: e.target.value
-              })}
-              className="w-full border p-3 rounded-lg"
-              placeholder="Enter password"
-            />
-          </div>
+          <PasswordInput
+            id="admin-password"
+            label="Password"
+            name="password"
+            required
+            autoComplete="current-password"
+            value={form.password}
+            onChange={(e) =>
+              setForm({ ...form, password: e.target.value })
+            }
+            placeholder="Enter password"
+          />
 
           <button
+            type="submit"
             disabled={loading}
             className="w-full bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-lg font-semibold disabled:opacity-50"
           >

@@ -29,12 +29,15 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/auth", require("./routes/authRoutes"));
+app.use("/api/lecturers", require("./routes/lecturerRoutes"));
 
-app.use("/api/announcements",
-    require("./routes/announcementRoutes"));
+app.use("/api/lecturer", require("./routes/lecturerPortalRoutes"));
 
-app.use("/api/requests",
-    require("./routes/requestRoutes"));
+app.use("/api/student", require("./routes/studentRoutes"));
+
+app.use("/api/announcements", require("./routes/announcementRoutes"));
+
+app.use("/api/requests", require("./routes/requestRoutes"));
 
 app.get("/health", (req, res) => {
    res.status(200).json({
@@ -49,6 +52,12 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
+    if (err.type === "entity.parse.failed") {
+        return res.status(400).json({
+            message: "Invalid JSON payload"
+        });
+    }
+
     console.error(err);
     res.status(500).json({
         message: "Internal server error"

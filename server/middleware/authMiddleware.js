@@ -17,6 +17,11 @@ module.exports = (req, res, next) => {
             process.env.JWT_SECRET
         );
 
+        // New unified user object
+        req.user = decoded;
+
+        // Temporary backward compatibility
+        // for existing admin controllers
         req.admin = decoded;
 
         next();
